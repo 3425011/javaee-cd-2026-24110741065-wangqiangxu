@@ -3,7 +3,7 @@
 > 课程：Java EE 及高级开发课程设计
 > 作者：王强旭　学号：24110741065　班级：软件工程 24 级
 > 抽题编号：以《选题确认单》为准（确认后请在此处补填）
-> 版本：v1.0（2026-12-28 评审整改完成）
+> 版本：v1.1（2026-12-28 评审整改完成，并按首轮评审意见修订文档）
 
 基于 Servlet + JSP + JDBC 的班级成绩管理 Web 应用。教师端负责成绩录入、查询、修改、删除、统计分析与 Excel 批量导入导出；学生端只能查看本人成绩。
 
@@ -28,9 +28,22 @@
 - **修改 / 删除**：修改回显并校验；删除只接受 POST（GET 返回 405，配合页面 confirm），操作均写 `t_operation_log` 留痕
 - **统计分析**：平均分、及格率（≥60）、优秀率（≥85）、四段分数分布柱状图
 - **Excel 导入导出**：按“学号、科目名称、学期、分数”模板批量导入；逐行校验（含库内重复与文件内重复），通过校验的行在同一连接、同一事务内写入，数据库异常整体回滚；导出当前筛选结果（学生仅导出本人）
-- **操作日志**：`LOGIN / ADD / MODIFY / DELETE / IMPORT / EXPORT` 自动落库，教师可按操作人、类型筛选查看
+- **操作日志**：系统自动记录以下六类操作，教师可按操作人、操作类型筛选查看（对应需求 FR-25~FR-27）——
+  - 登录（LOGIN）：登录成功时由 `LoginServlet` 记录；
+  - 新增成绩（ADD）、修改成绩（MODIFY）、删除成绩（DELETE）、批量导入（IMPORT）：在 `GradeService` 的业务方法中统一记录；
+  - 导出成绩（EXPORT）：教师导出成功时由 `ScoreExportServlet` 记录（学生导出本人成绩不记该日志）。
 - **健康检查**：`GET /grade-management/health`（免登录，只读）返回服务与数据库连通状态
 - **外置配置**：数据库连接支持 JVM 属性 / 环境变量 / `${catalina.base}/conf/grade.properties` / classpath，仓库不含真实口令
+
+## 需求与实现对应关系（评审整改 FR-34~FR-38）
+
+| 需求编号 | 需求内容 | 实现位置 | 验证用例 |
+| --- | --- | --- | --- |
+| FR-34 | 请求编码统一为 UTF-8 | `filter/EncodingFilter.java`、`web.xml` | 过滤链回归（PR #1） |
+| FR-35 | 统一过滤器链（编码 → 登录 → 权限） | `filter/LoginFilter.java`、`filter/AuthFilter.java`、`web.xml` | TC-02、TC-03、TC-10~TC-12、TC-16 |
+| FR-36 | 密码加盐 SHA-256 存储，旧明文自动升级 | `util/PasswordUtil.java`、`service/UserService.java`、`dao/UserDaoImpl.java`、`sql/init.sql` | TC-05~TC-07、TC-20、TC-23 |
+| FR-37 | 批量导入单连接事务，异常整体回滚，拦截文件内重复 | `service/GradeService.java`、`dao/GradeDaoImpl.java`（`insert(Connection, Grade)`） | TC-21、TC-22 |
+| FR-38 | 数据库口令不入库（`.gitignore` 排除 `db.properties`） | `.gitignore`、`src/main/resources/db.properties.example` | 安全自查表 2.5 节、TC-20 补充检查 |
 
 ## 安全特性
 
