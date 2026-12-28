@@ -46,7 +46,7 @@
 <div class="container">
     <c:if test="${not empty msg}">
         <div class="alert alert-info alert-dismissible fade show" role="alert">
-            ${msg}
+            <c:out value="${msg}"/>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     </c:if>
@@ -58,11 +58,11 @@
             <form action="${pageContext.request.contextPath}/scoreQuery" method="get" class="row g-3">
                 <div class="col-md-3">
                     <label class="form-label">学号</label>
-                    <input type="text" name="studentNo" class="form-control" value="${param.studentNo}" placeholder="精确学号">
+                    <input type="text" name="studentNo" class="form-control" value="<c:out value='${param.studentNo}'/>" placeholder="精确学号">
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">姓名</label>
-                    <input type="text" name="studentName" class="form-control" value="${param.studentName}" placeholder="模糊搜索姓名">
+                    <input type="text" name="studentName" class="form-control" value="<c:out value='${param.studentName}'/>" placeholder="模糊搜索姓名">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label">班级</label>
@@ -93,11 +93,11 @@
                 </div>
                 <div class="col-md-2">
                     <label class="form-label">最低分</label>
-                    <input type="number" name="minScore" class="form-control" value="${param.minScore}" min="0" max="100" placeholder="0">
+                    <input type="number" name="minScore" class="form-control" value="<c:out value='${param.minScore}'/>" min="0" max="100" placeholder="0">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label">最高分</label>
-                    <input type="number" name="maxScore" class="form-control" value="${param.maxScore}" min="0" max="100" placeholder="100">
+                    <input type="number" name="maxScore" class="form-control" value="<c:out value='${param.maxScore}'/>" min="0" max="100" placeholder="100">
                 </div>
                 <div class="col-md-2 d-flex align-items-end gap-2">
                     <button type="submit" class="btn btn-primary">查询</button>
