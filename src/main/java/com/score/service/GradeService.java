@@ -6,14 +6,19 @@ import com.score.entity.Grade;
 import com.score.entity.GradeVO;
 import com.score.entity.Subject;
 import com.score.entity.User;
+import com.score.util.DBUtil;
 import com.score.util.ExcelUtil;
 import com.score.util.StringUtil;
 
 import java.io.InputStream;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 成绩业务层：业务校验（0~100、非空、重复拦截）+ 调用 DAO + 记录操作日志
@@ -128,7 +133,12 @@ public class GradeService {
 
     /**
      * 批量导入成绩（Excel）。
-     * 逐行解析并校验（学号存在、科目匹配、分数 0~100、重复拦截），
+     *
+     * <p>流程：逐行解析并校验（学号存在、科目匹配、分数 0~100、库内重复拦截、文件内重复行），
+     * 校验不通过的行跳过并计入 fail；通过校验的行先收集到 pending，
+     * 最后在<b>同一个连接、同一个事务</b>里一次性写入：全部成功才提交，
+     * 出现数据库异常则整体回滚，保证“要么全部写入、要么一条不写”。</p>
+     *
      * 返回结果集：success=成功条数，fail=失败条数，errors=逐条错误提示。
      */
     public Map<String, Object> importGrades(InputStream in, User operator) {
@@ -157,6 +167,10 @@ public class GradeService {
                     subjectMap.put(s.getSubjectCode().trim(), s.getId());
                 }
             }
+
+            // 通过校验、等待事务写入的成绩；seenInFile 用于拦截同一个 Excel 内的重复行
+            List<Grade> pending = new ArrayList<>();
+            Set<String> seenInFile = new HashSet<>();
 
             // 第 0 行为表头，从第 1 行开始解析数据
             for (int i = 1; i < rows.size(); i++) {
@@ -203,6 +217,10 @@ public class GradeService {
 
                 // 复用新增时的业务校验与重复拦截
                 String error = validate(grade);
+                String key = grade.getStudentNo() + "|" + grade.getSubjectId() + "|" + grade.getSemester();
+                if (error == null && seenInFile.contains(key)) {
+                    error = "Excel 文件中该学生该科目该学期出现重复行";
+                }
                 if (error == null && gradeDao.exists(grade.getStudentNo(), grade.getSubjectId(), grade.getSemester())) {
                     error = "该学生该科目该学期已有成绩";
                 }
@@ -211,11 +229,29 @@ public class GradeService {
                     errors.add("第" + rowNo + "行：" + error);
                     continue;
                 }
-                if (gradeDao.insert(grade) > 0) {
-                    success++;
-                } else {
-                    fail++;
-                    errors.add("第" + rowNo + "行：写入数据库失败");
+                seenInFile.add(key);
+                pending.add(grade);
+            }
+
+            // 事务写入：同一连接、同一事务；全部成功提交，异常整体回滚
+            if (!pending.isEmpty()) {
+                Connection conn = null;
+                try {
+                    conn = DBUtil.getConnection();
+                    conn.setAutoCommit(false);
+                    int inserted = 0;
+                    for (Grade grade : pending) {
+                        inserted += gradeDao.insert(conn, grade);
+                    }
+                    conn.commit();
+                    success = inserted;
+                } catch (SQLException ex) {
+                    rollbackQuietly(conn);
+                    ex.printStackTrace();
+                    fail += pending.size();
+                    errors.add("写入数据库失败，本次待写入的 " + pending.size() + " 行已全部回滚：" + ex.getMessage());
+                } finally {
+                    closeQuietly(conn);
                 }
             }
         } catch (Exception e) {
@@ -231,6 +267,33 @@ public class GradeService {
         logService.addLog(operator.getUsername(), "IMPORT",
                 "批量导入成绩：成功 " + success + " 条，失败 " + fail + " 条");
         return result;
+    }
+
+    /** 回滚事务并吞掉回滚异常，保证原始异常能继续向上报告 */
+    private void rollbackQuietly(Connection conn) {
+        if (conn != null) {
+            try {
+                conn.rollback();
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
+        }
+    }
+
+    /** 恢复自动提交并关闭连接 */
+    private void closeQuietly(Connection conn) {
+        if (conn != null) {
+            try {
+                conn.setAutoCommit(true);
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
+            try {
+                conn.close();
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
+        }
     }
 
     /** 取一行中的第 index 列，越界或为 null 返回空串 */

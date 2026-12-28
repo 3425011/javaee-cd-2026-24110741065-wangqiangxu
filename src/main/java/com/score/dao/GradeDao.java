@@ -3,6 +3,8 @@ package com.score.dao;
 import com.score.entity.Grade;
 import com.score.entity.GradeVO;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 
@@ -11,8 +13,11 @@ import java.util.Map;
  */
 public interface GradeDao {
 
-    /** 新增成绩 */
+    /** 新增成绩（自行获取连接、自动提交） */
     int insert(Grade grade);
+
+    /** 在调用方提供的连接上新增成绩（批量导入事务用，异常向上抛出由调用方回滚） */
+    int insert(Connection conn, Grade grade) throws SQLException;
 
     /** 根据主键删除 */
     int delete(int id);
