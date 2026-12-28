@@ -44,6 +44,14 @@ cd GradeManagement
 脚本会创建数据库 `grade_management`（utf8mb4），建立 4 张表并写入测试数据：
 7 个账号、3 门科目、45 条成绩、若干操作日志。脚本可重复执行（开头会先 DROP 旧表）。
 
+> **从旧版数据库升级（v1.0 密码改为加盐哈希）**：旧库 `t_user.password` 为 `VARCHAR(50)` 且存明文，新版哈希串长 104 个字符。若不想重建库（会清空已有成绩），请先执行列迁移，再登录一次即可自动把明文口令升级为哈希：
+>
+> ```sql
+> ALTER TABLE t_user MODIFY password VARCHAR(120) NOT NULL COMMENT '加盐哈希：sha256$盐$哈希';
+> ```
+>
+> 若不迁移列宽，旧明文账号仍可登录成功，但自动升级失败（不阻断登录），日志里会出现 `Data too long for column 'password'`。直接重跑 `sql/init.sql` 也可完成重建（测试账号登录口令仍为 `123456`）。
+
 验证：
 
 ```sql
