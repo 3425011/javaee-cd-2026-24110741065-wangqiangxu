@@ -48,23 +48,36 @@ public class GradeDaoImpl implements GradeDao {
 
     @Override
     public int insert(Grade grade) {
-        String sql = "INSERT INTO t_grade(student_no, subject_id, score, semester) VALUES(?,?,?,?)";
         Connection conn = null;
-        PreparedStatement ps = null;
         try {
             conn = DBUtil.getConnection();
+            return insert(conn, grade);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return 0;
+        } finally {
+            DBUtil.close(null, conn);
+        }
+    }
+
+    /**
+     * 在指定连接上插入成绩：连接与事务由调用方管理（批量导入时多行共用同一事务）。
+     * 这里不捕获异常，让 SQLException 抛给调用方决定回滚。
+     */
+    @Override
+    public int insert(Connection conn, Grade grade) throws SQLException {
+        String sql = "INSERT INTO t_grade(student_no, subject_id, score, semester) VALUES(?,?,?,?)";
+        PreparedStatement ps = null;
+        try {
             ps = conn.prepareStatement(sql);
             ps.setString(1, grade.getStudentNo());
             ps.setInt(2, grade.getSubjectId());
             ps.setDouble(3, grade.getScore());
             ps.setString(4, grade.getSemester());
             return ps.executeUpdate();
-        } catch (SQLException e) {
-            e.printStackTrace();
         } finally {
-            DBUtil.close(ps, conn);
+            DBUtil.close(ps, null);
         }
-        return 0;
     }
 
     @Override

@@ -49,7 +49,7 @@
         <div class="card-body">
             <form action="${pageContext.request.contextPath}/logQuery" method="get" class="row g-3 mb-3">
                 <div class="col-md-4">
-                    <input type="text" name="operator" class="form-control" value="${param.operator}" placeholder="按操作人筛选">
+                    <input type="text" name="operator" class="form-control" value="<c:out value='${param.operator}'/>" placeholder="按操作人筛选">
                 </div>
                 <div class="col-md-4">
                     <select name="operation" class="form-select">

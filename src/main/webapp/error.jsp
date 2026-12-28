@@ -19,8 +19,8 @@
             <h4 class="mb-3">操作失败 / 无权访问</h4>
             <p class="text-muted">
                 <c:choose>
-                    <c:when test="${not empty msg}">${msg}</c:when>
-                    <c:when test="${not empty param.msg}">${param.msg}</c:when>
+                    <c:when test="${not empty msg}"><c:out value="${msg}"/></c:when>
+                    <c:when test="${not empty param.msg}"><c:out value="${param.msg}"/></c:when>
                     <c:otherwise>您没有权限访问该页面，或发生了错误。</c:otherwise>
                 </c:choose>
             </p>

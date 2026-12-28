@@ -33,7 +33,7 @@
             <p class="text-center text-muted mb-4">学生成绩管理 · 统计 · 分析</p>
 
             <c:if test="${not empty errorMsg}">
-                <div class="alert alert-danger py-2" role="alert">${errorMsg}</div>
+                <div class="alert alert-danger py-2" role="alert"><c:out value="${errorMsg}"/></div>
             </c:if>
 
             <form action="${pageContext.request.contextPath}/login" method="post">

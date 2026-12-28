@@ -2,7 +2,7 @@
 --  班级学生成绩管理系统  数据库初始化脚本
 --  数据库：grade_management    字符集：utf8mb4
 --  说明：可直接在 Navicat 或 MySQL 命令行中一次性运行
---  账号密码均为明文 123456（作业要求）
+--  所有测试账号登录密码均为 123456；数据库存加盐 SHA-256 哈希（格式 sha256$盐$哈希），不存明文
 -- =====================================================================
 
 -- 1. 建库
@@ -25,7 +25,7 @@ DROP TABLE IF EXISTS t_user;
 CREATE TABLE t_user (
   id          INT          NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   username    VARCHAR(50)  NOT NULL                COMMENT '登录账号：学号(学生)/工号(教师)',
-  password    VARCHAR(50)  NOT NULL                COMMENT '登录密码（作业要求暂存明文）',
+  password    VARCHAR(120) NOT NULL                COMMENT '登录密码（加盐 SHA-256 哈希，格式 sha256$盐$哈希）',
   real_name   VARCHAR(50)  NOT NULL                COMMENT '真实姓名',
   role        VARCHAR(20)  NOT NULL DEFAULT 'student' COMMENT '角色：teacher=教师 student=学生',
   class_name  VARCHAR(50)  DEFAULT NULL            COMMENT '班级（仅学生）',
@@ -79,16 +79,16 @@ CREATE TABLE t_operation_log (
 
 -- 4.1 教师账号（2个，密码 123456）
 INSERT INTO t_user (username, password, real_name, role) VALUES
-('T001', '123456', '张老师', 'teacher'),
-('T002', '123456', '李老师', 'teacher');
+('T001', 'sha256$76cd1a75b25f4c861e6b05c0f53a6e71$72cd1be19920d9cf6cf9897caf37d6c1913bc4cdd764beb24f6dd58bda5370cd', '张老师', 'teacher'),
+('T002', 'sha256$fd7ed3d2a8332b40cd8d82e3aad4d13a$94b3c0cd91ad449ca618f0224f9c34611c8cc681e25fdeebd3ae5c93c00d4935', '李老师', 'teacher');
 
 -- 4.2 学生账号（5个，密码 123456）
 INSERT INTO t_user (username, password, real_name, role, class_name) VALUES
-('2021001', '123456', '张三', 'student', '软件2101班'),
-('2021002', '123456', '李四', 'student', '软件2101班'),
-('2021003', '123456', '王五', 'student', '软件2101班'),
-('2021004', '123456', '赵六', 'student', '软件2101班'),
-('2021005', '123456', '孙七', 'student', '软件2101班');
+('2021001', 'sha256$2a296140f7807ad348d3bcb4f19e3e0f$95b2d216f16e46e628ea146d8984b9b3d8d065bbaab125cc5ba344a8667a08bf', '张三', 'student', '软件2101班'),
+('2021002', 'sha256$fd8b5a0d4443ebb80a94799ae0c6b187$e7227a01a0c8a899da0e0dd75448147eee4cf8990b127e39462b8505d8ae30c0', '李四', 'student', '软件2101班'),
+('2021003', 'sha256$85fc4f825a862f02457bfeabca3f2fa9$52e2f4049eb4f77379233b00c4cb4ce4874d824f8c0e13b86ea1121bb0f90222', '王五', 'student', '软件2101班'),
+('2021004', 'sha256$e513c90c751ab4dee52076759f37e0d2$ed040aea244d8e7e97b8d79dfc0cdc915062179a8aaa1c0b4e14c2d9df40fb91', '赵六', 'student', '软件2101班'),
+('2021005', 'sha256$12542b6939b0eae9ce1bef47dc3e0ade$f63baca0ae9d2f19b09d36526f8042b93fdd2c4de39606204a0c10f002a2ed07', '孙七', 'student', '软件2101班');
 
 -- 4.3 科目（3门）
 INSERT INTO t_subject (subject_name, subject_code) VALUES
