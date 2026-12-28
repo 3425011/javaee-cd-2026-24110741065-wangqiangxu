@@ -3,6 +3,7 @@ package com.score.service;
 import com.score.dao.UserDao;
 import com.score.dao.UserDaoImpl;
 import com.score.entity.User;
+import com.score.util.PasswordUtil;
 import com.score.util.StringUtil;
 
 import java.util.List;
@@ -14,16 +15,30 @@ public class UserService {
 
     private final UserDao userDao = new UserDaoImpl();
 
-    /** 登录校验：成功返回用户对象，失败返回 null */
+    /**
+     * 登录校验：成功返回用户对象，失败返回 null。
+     * 密码以加盐 SHA-256 哈希存储；若数据库里仍是旧版明文数据，
+     * 明文比对通过后自动升级为哈希存储（兼容未重新执行初始化脚本的旧库）。
+     */
     public User login(String username, String password) {
         if (StringUtil.isEmpty(username) || StringUtil.isEmpty(password)) {
             return null;
         }
         User user = userDao.findByUsername(username);
-        if (user != null && password.equals(user.getPassword())) {
-            return user;
+        if (user == null) {
+            return null;
         }
-        return null;
+        String stored = user.getPassword();
+        if (!PasswordUtil.matches(password, stored)) {
+            return null;
+        }
+        if (!PasswordUtil.isHashed(stored)) {
+            String hashed = PasswordUtil.hash(password);
+            if (userDao.updatePassword(user.getUsername(), hashed) > 0) {
+                user.setPassword(hashed);
+            }
+        }
+        return user;
     }
 
     /** 权限判断：是否为教师 */

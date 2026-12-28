@@ -92,6 +92,25 @@ public class UserDaoImpl implements UserDao {
     }
 
     @Override
+    public int updatePassword(String username, String passwordHash) {
+        String sql = "UPDATE t_user SET password=? WHERE username=?";
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = DBUtil.getConnection();
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, passwordHash);
+            ps.setString(2, username);
+            return ps.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        } finally {
+            DBUtil.close(ps, conn);
+        }
+        return 0;
+    }
+
+    @Override
     public User findById(int id) {
         String sql = "SELECT * FROM t_user WHERE id = ?";
         Connection conn = null;
