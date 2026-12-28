@@ -18,6 +18,9 @@ public interface UserDao {
     /** 修改用户 */
     int update(User user);
 
+    /** 按账号更新密码哈希（登录时把旧版明文密码升级为加盐哈希用） */
+    int updatePassword(String username, String passwordHash);
+
     /** 根据主键查询 */
     User findById(int id);
 
