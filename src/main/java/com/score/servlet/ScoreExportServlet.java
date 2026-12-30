@@ -42,6 +42,15 @@ public class ScoreExportServlet extends HttpServlet {
 
         List<GradeVO> gradeList;
         if (userService.isTeacher(loginUser)) {
+            Double minScore = StringUtil.toDouble(request.getParameter("minScore"));
+            Double maxScore = StringUtil.toDouble(request.getParameter("maxScore"));
+            // 与 /scoreQuery 使用同一套区间校验：不合法时不出文件，转发错误页提示原因（FR-39）
+            String rangeError = gradeService.validateScoreRange(minScore, maxScore);
+            if (rangeError != null) {
+                request.setAttribute("msg", rangeError);
+                request.getRequestDispatcher("/error.jsp").forward(request, response);
+                return;
+            }
             // 复用成绩查询的同一套筛选参数，保证“看到什么就导出什么”
             gradeList = gradeService.queryGrades(
                     request.getParameter("studentNo"),
@@ -49,8 +58,8 @@ public class ScoreExportServlet extends HttpServlet {
                     StringUtil.toInteger(request.getParameter("subjectId")),
                     request.getParameter("semester"),
                     request.getParameter("className"),
-                    StringUtil.toDouble(request.getParameter("minScore")),
-                    StringUtil.toDouble(request.getParameter("maxScore")));
+                    minScore,
+                    maxScore);
             logService.addLog(loginUser.getUsername(), "EXPORT",
                     "导出成绩 Excel（" + gradeList.size() + " 条）");
         } else {

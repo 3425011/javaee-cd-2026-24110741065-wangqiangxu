@@ -14,6 +14,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -66,9 +67,17 @@ public class ScoreQueryServlet extends HttpServlet {
         Double minScore = StringUtil.toDouble(request.getParameter("minScore"));
         Double maxScore = StringUtil.toDouble(request.getParameter("maxScore"));
 
-        // 查询成绩列表
-        List<GradeVO> gradeList = gradeService.queryGrades(
-                studentNo, studentName, subjectId, semester, className, minScore, maxScore);
+        // 分数区间校验：两端 0~100 且下限 ≤ 上限；不合法时提示原因并返回空列表，不执行查询（FR-39）
+        String rangeError = gradeService.validateScoreRange(minScore, maxScore);
+        List<GradeVO> gradeList;
+        if (rangeError != null) {
+            request.setAttribute("msg", rangeError);
+            gradeList = Collections.emptyList();
+        } else {
+            // 查询成绩列表
+            gradeList = gradeService.queryGrades(
+                    studentNo, studentName, subjectId, semester, className, minScore, maxScore);
+        }
         request.setAttribute("gradeList", gradeList);
 
         // 统计计算：仅当指定了科目和学期时计算

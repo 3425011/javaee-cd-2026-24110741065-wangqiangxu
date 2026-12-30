@@ -36,6 +36,10 @@ public class GradeService {
         if (error != null) {
             return error;
         }
+        // 学号必须是系统中已存在的账号，否则外键约束失败会变成服务器异常（FR-10）
+        if (userService.findByUsername(grade.getStudentNo()) == null) {
+            return "学号不存在";
+        }
         // 重复拦截：同一学生同科同学期不允许重复录入
         if (gradeDao.exists(grade.getStudentNo(), grade.getSubjectId(), grade.getSemester())) {
             return "该学生该科目该学期已有成绩，请勿重复录入";
@@ -58,6 +62,9 @@ public class GradeService {
         if (grade.getScore() == null || grade.getScore() < 0 || grade.getScore() > 100) {
             return "分数必须在 0~100 之间";
         }
+        if (gradeDao.findById(grade.getId()) == null) {
+            return "成绩记录不存在";
+        }
         int rows = gradeDao.update(grade);
         if (rows > 0) {
             logService.addLog(operator.getUsername(), "MODIFY",
@@ -69,12 +76,39 @@ public class GradeService {
 
     /** 删除成绩。返回 null 表示成功，否则返回错误提示信息 */
     public String deleteGrade(int id, User operator) {
+        // 先判断记录是否存在，区分“记录不存在”和“删除失败”（FR-16）
+        if (gradeDao.findById(id) == null) {
+            return "成绩记录不存在";
+        }
         int rows = gradeDao.delete(id);
         if (rows > 0) {
             logService.addLog(operator.getUsername(), "DELETE", "删除成绩：ID " + id);
             return null;
         }
         return "成绩删除失败";
+    }
+
+    /**
+     * 查询/导出的分数区间校验：两端都必须在 0~100 之间，且下限不得大于上限。
+     *
+     * @return null 表示区间合法（两端都未填写也视为合法），否则返回中文提示语
+     */
+    public String validateScoreRange(Double minScore, Double maxScore) {
+        if (isInvalidScore(minScore)) {
+            return "最低分必须在 0~100 之间";
+        }
+        if (isInvalidScore(maxScore)) {
+            return "最高分必须在 0~100 之间";
+        }
+        if (minScore != null && maxScore != null && minScore > maxScore) {
+            return "最低分不能大于最高分";
+        }
+        return null;
+    }
+
+    /** 分数是否不合法：非有限数（NaN/Infinity）或超出 0~100 */
+    private boolean isInvalidScore(Double score) {
+        return score != null && (score.isNaN() || score.isInfinite() || score < 0 || score > 100);
     }
 
     /** 业务校验：非空 + 分数 0~100 */
