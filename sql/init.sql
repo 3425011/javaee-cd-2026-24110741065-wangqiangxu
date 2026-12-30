@@ -158,8 +158,12 @@ INSERT INTO t_grade (student_no, subject_id, score, semester) VALUES
 ('2021005', 2, 60, '2025-2026-1'),
 ('2021005', 3, 88, '2025-2026-1');
 
--- 4.5 操作日志示例（可选，便于演示日志列表页）
-INSERT INTO t_operation_log (operator, operation, content) VALUES
-('T001', 'LOGIN',  '教师登录系统'),
-('T001', 'ADD',    '录入成绩：张三 Java高级程序设计 88分'),
-('T001', 'MODIFY', '修改成绩：李四 数据库原理 85→90分');
+-- 4.5 操作日志示例（6 条，覆盖 LOGIN/ADD/MODIFY/DELETE/IMPORT/EXPORT 六类操作，便于演示日志列表与按类型筛选）
+-- 说明：content 格式与系统实际写入的日志一致（见 LoginServlet、GradeService、ScoreExportServlet）；时间为示例历史时间
+INSERT INTO t_operation_log (operator, operation, content, create_time) VALUES
+('T001', 'LOGIN',  '登录系统',                                                     '2025-12-22 08:30:00'),
+('T001', 'ADD',    '录入成绩：学号 2021001，科目ID 1，分数 88.0，学期 2025-2026-1', '2025-12-22 09:05:00'),
+('T001', 'MODIFY', '修改成绩：ID 8，分数改为 90.0',                                  '2025-12-23 10:12:00'),
+('T001', 'DELETE', '删除成绩：ID 46',                                               '2025-12-24 14:20:00'),
+('T001', 'IMPORT', '批量导入成绩：成功 12 条，失败 2 条',                            '2025-12-26 15:40:00'),
+('T001', 'EXPORT', '导出成绩 Excel（45 条）',                                       '2025-12-27 09:15:00');

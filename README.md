@@ -3,7 +3,7 @@
 > 课程：Java EE 及高级开发课程设计
 > 作者：王强旭　学号：24110741065　班级：软件工程 24 级
 > 抽题编号：以《选题确认单》为准（确认后请在此处补填）
-> 版本：v1.1（2026-12-28 评审整改完成，并按首轮评审意见修订文档）
+> 版本：v1.2（2026-12-30 第二轮评审意见修订：补全权限 FR 映射、Servlet 职责表、查询参数表、操作日志种子数据与权限校验专项测试）
 
 基于 Servlet + JSP + JDBC 的班级成绩管理 Web 应用。教师端负责成绩录入、查询、修改、删除、统计分析与 Excel 批量导入导出；学生端只能查看本人成绩。
 
@@ -28,10 +28,18 @@
 - **修改 / 删除**：修改回显并校验；删除只接受 POST（GET 返回 405，配合页面 confirm），操作均写 `t_operation_log` 留痕
 - **统计分析**：平均分、及格率（≥60）、优秀率（≥85）、四段分数分布柱状图
 - **Excel 导入导出**：按“学号、科目名称、学期、分数”模板批量导入；逐行校验（含库内重复与文件内重复），通过校验的行在同一连接、同一事务内写入，数据库异常整体回滚；导出当前筛选结果（学生仅导出本人）
-- **操作日志**：系统自动记录以下六类操作，教师可按操作人、操作类型筛选查看（对应需求 FR-25~FR-27）——
-  - 登录（LOGIN）：登录成功时由 `LoginServlet` 记录；
-  - 新增成绩（ADD）、修改成绩（MODIFY）、删除成绩（DELETE）、批量导入（IMPORT）：在 `GradeService` 的业务方法中统一记录；
-  - 导出成绩（EXPORT）：教师导出成功时由 `ScoreExportServlet` 记录（学生导出本人成绩不记该日志）。
+- **操作日志**：系统自动记录 `LOGIN`、`ADD`、`MODIFY`、`DELETE`、`IMPORT`、`EXPORT` 六类操作，教师可按操作人、操作类型筛选查看（对应需求 FR-25~FR-27），记录位置如下表：
+
+  | 操作类型 | 含义 | 记录位置 | 日志内容示例 | 对应需求 |
+  | --- | --- | --- | --- | --- |
+  | `LOGIN` | 登录 | `LoginServlet` | `登录系统` | FR-01、FR-25 |
+  | `ADD` | 录入成绩 | `GradeService.addGrade` | `录入成绩：学号 2021001，科目ID 1，分数 88.0，学期 2025-2026-1` | FR-12、FR-25 |
+  | `MODIFY` | 修改成绩 | `GradeService.updateGrade` | `修改成绩：ID 8，分数改为 90.0` | FR-13、FR-25 |
+  | `DELETE` | 删除成绩 | `GradeService.deleteGrade` | `删除成绩：ID 46` | FR-15、FR-25 |
+  | `IMPORT` | 批量导入 | `GradeService.importGrades` | `批量导入成绩：成功 12 条，失败 2 条` | FR-24、FR-25 |
+  | `EXPORT` | 导出成绩（教师） | `ScoreExportServlet` | `导出成绩 Excel（45 条）` | FR-24、FR-25 |
+
+  > 其中 LOGIN 由 `LoginServlet` 记录，EXPORT 由教师导出成功时的 `ScoreExportServlet` 记录（学生导出本人成绩不记该日志），其余四类在 `GradeService` 的对应业务方法中统一记录。`sql/init.sql` 内置 6 条覆盖上述六类操作的日志示例数据，便于直接演示日志列表与筛选。
 - **健康检查**：`GET /grade-management/health`（免登录，只读）返回服务与数据库连通状态
 - **外置配置**：数据库连接支持 JVM 属性 / 环境变量 / `${catalina.base}/conf/grade.properties` / classpath，仓库不含真实口令
 
@@ -40,7 +48,7 @@
 | 需求编号 | 需求内容 | 实现位置 | 验证用例 |
 | --- | --- | --- | --- |
 | FR-34 | 请求编码统一为 UTF-8 | `filter/EncodingFilter.java`、`web.xml` | 过滤链回归（PR #1） |
-| FR-35 | 统一过滤器链（编码 → 登录 → 权限） | `filter/LoginFilter.java`、`filter/AuthFilter.java`、`web.xml` | TC-02、TC-03、TC-10~TC-12、TC-16 |
+| FR-35 | 统一过滤器链（编码 → 登录 → 权限） | `filter/LoginFilter.java`、`filter/AuthFilter.java`、`web.xml` | TC-02、TC-03、TC-10~TC-12、TC-16、TC-25~TC-29 |
 | FR-36 | 密码加盐 SHA-256 存储，旧明文自动升级 | `util/PasswordUtil.java`、`service/UserService.java`、`dao/UserDaoImpl.java`、`sql/init.sql` | TC-05~TC-07、TC-20、TC-23 |
 | FR-37 | 批量导入单连接事务，异常整体回滚，拦截文件内重复 | `service/GradeService.java`、`dao/GradeDaoImpl.java`（`insert(Connection, Grade)`） | TC-21、TC-22 |
 | FR-38 | 数据库口令不入库（`.gitignore` 排除 `db.properties`） | `.gitignore`、`src/main/resources/db.properties.example` | 安全自查表 2.5 节、TC-20 补充检查 |
@@ -51,7 +59,7 @@
 | --- | --- |
 | 密码存储 | 加盐 SHA-256（`sha256$<16字节随机盐hex>$<hash>`），不存明文；旧明文库登录成功后自动升级（需 `password` 列宽 ≥ 120） |
 | 会话安全 | 登录成功 `changeSessionId()` 防会话固定；退出 `invalidate()`；登录失败统一提示“账号或密码错误” |
-| 访问控制 | 过滤器统一登录/角色拦截（白名单：`/`、`/login`、`/login.jsp`、`/health`、`/error.jsp`、`/favicon.ico`、`/static/*`），Servlet 内保留兜底校验 |
+| 访问控制 | 过滤器统一登录/角色拦截（白名单：`/`、`/login`、`/login.jsp`、`/health`、`/error.jsp`、`/favicon.ico`、`/static/*`），Servlet 内保留兜底校验；权限校验专项实测覆盖 14 条受保护路径（见测试报告 3.1 节、TC-25~TC-29） |
 | 数据隔离 | 学生查询/导出的学号一律取自 Session |
 | 注入防护 | 全部 SQL 使用 `PreparedStatement` 参数化 |
 | 输出转义 | 回显用户输入的页面（错误页、登录提示、筛选回显、日志操作人）使用 `<c:out>` |
@@ -120,11 +128,11 @@ pwsh -NoProfile -File deploy\start.ps1
 
 | 文档 | 内容 |
 | --- | --- |
-| [docs/需求/需求规格说明书.md](docs/需求/需求规格说明书.md) | 背景目标、范围、权限矩阵、用例图与 11 个用例描述、FR-01~FR-38、非功能需求、验收标准 |
-| [docs/设计/架构设计说明书.md](docs/设计/架构设计说明书.md) | 分层架构、请求调用链、部署图、权限双层防护、ADR-01~08、与实验报告的演进关系、已知限制 |
-| [docs/设计/数据库设计说明书.md](docs/设计/数据库设计说明书.md) | E-R 图、四张表字段与约束、索引说明、3NF 分析、种子数据、变更记录 |
-| [docs/设计/接口清单.md](docs/设计/接口清单.md) | 10 个 Servlet 的参数/响应/错误提示、页面权限、过滤器链 |
-| [docs/测试/测试用例与测试报告.md](docs/测试/测试用例与测试报告.md) | 测试环境、24 条真实回归用例与结果、未覆盖项与建议 |
+| [docs/需求/需求规格说明书.md](docs/需求/需求规格说明书.md) | 背景目标、范围、权限矩阵（含 FR 编号映射）、角色权限说明、用例图与 11 个用例描述、FR-01~FR-38、非功能需求、验收标准 |
+| [docs/设计/架构设计说明书.md](docs/设计/架构设计说明书.md) | 分层架构、10 个 Servlet 职责表、请求调用链、部署图、权限双层防护、ADR-01~08、与实验报告的演进关系、已知限制 |
+| [docs/设计/数据库设计说明书.md](docs/设计/数据库设计说明书.md) | E-R 图、四张表字段与约束、索引说明、3NF 分析、种子数据（含 6 条覆盖六类操作的日志示例）、变更记录 |
+| [docs/设计/接口清单.md](docs/设计/接口清单.md) | 10 个 Servlet 的参数表/响应/错误提示、页面权限、过滤器链 |
+| [docs/测试/测试用例与测试报告.md](docs/测试/测试用例与测试报告.md) | 测试环境、29 条真实回归用例与结果（含 TC-25~TC-29 权限校验专项与 3.1 节路径覆盖矩阵）、未覆盖项与建议 |
 | [docs/测试/安全自查表.md](docs/测试/安全自查表.md) | 按 OWASP Top 10 逐项自查、残余风险与改进建议 |
 | [docs/过程/整改台账.md](docs/过程/整改台账.md) | 对照评分要点的问题、整改措施、PR/提交证据、验证结果与提交历史说明 |
 | [AI_LOG.md](AI_LOG.md) | AI 工具使用记录（日期、工具、目的、人工复核） |
